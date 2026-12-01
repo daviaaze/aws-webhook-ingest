@@ -69,6 +69,15 @@ describe("processor handler (partial batch failure)", () => {
     expect(delivered.sort()).toEqual(["ok1", "ok2"]);
   });
 
+  it("applies same-entity events of one batch in version order, even if delivered reordered", async () => {
+    const { handler, context, delivered } = setup(() => undefined);
+    const rec = (m: string, id: string, version: number) =>
+      sqsRecord(m, JSON.stringify(makeEnvelope({ id, entityId: "shared", version })));
+    const res = await handler({ Records: [rec("m1", "v3", 3), rec("m2", "v1", 1), rec("m3", "v2", 2)] }, context);
+    expect(delivered).toEqual(["v1", "v2", "v3"]);
+    expect(res.batchItemFailures).toEqual([]);
+  });
+
   it("returns an empty list when all succeed", async () => {
     const { handler, context } = setup(() => undefined);
     const res = await handler({ Records: [sqsRecord("m1", body("a")), sqsRecord("m2", body("b"))] }, context);
@@ -85,15 +94,12 @@ describe("processor handler (partial batch failure)", () => {
     expect(delivered).toEqual(["good"]);
   });
 
-  it("a duplicate inside the same batch is not delivered twice and is not reported as failed", async () => {
+  it("a duplicate inside the same batch is delivered once and both messages are acknowledged", async () => {
     const { handler, context, delivered } = setup(() => undefined);
     const res = await handler({ Records: [sqsRecord("m1", body("dup")), sqsRecord("m2", body("dup"))] }, context);
-    // m1 acquires the lease; m2 sees it in progress and is retried (-> duplicate next time).
+    // Same entity => processed sequentially, so the second copy sees COMPLETED, not IN_PROGRESS.
     expect(delivered).toEqual(["dup"]);
-    expect(res.batchItemFailures).toEqual([{ itemIdentifier: "m2" }]);
-    const again = await handler({ Records: [sqsRecord("m2", body("dup"), 2)] }, context);
-    expect(again.batchItemFailures).toEqual([]);
-    expect(delivered).toEqual(["dup"]);
+    expect(res.batchItemFailures).toEqual([]);
   });
 
   it("logs failures with correlation id, message id and receive count; emits a failure metric", async () => {

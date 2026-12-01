@@ -1,0 +1,5 @@
+packages:
+  - infra
+
+onlyBuiltDependencies:
+  - esbuild

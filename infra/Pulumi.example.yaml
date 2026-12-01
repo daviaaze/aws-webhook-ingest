@@ -1,0 +1,7 @@
+# Copy to Pulumi.<stack>.yaml, or set values with `pulumi config set`.
+# Never commit a real stack file: it carries your account/region and encrypted secrets.
+config:
+  aws:region: us-east-1
+  aws-webhook-ingest:downstreamUrl: https://downstream.example.com/events
+  aws-webhook-ingest:alarmEmail: oncall@example.com
+  # pulumi config set --secret webhookSecret "$(openssl rand -hex 32)"

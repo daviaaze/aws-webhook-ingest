@@ -1,0 +1,47 @@
+# Lint + typecheck + test. This file does nothing until the repository is hosted on GitHub
+# (no remote is configured in this repo). It never deploys anything and needs no cloud credentials.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      # pnpm version comes from the "packageManager" field in package.json.
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck (functions + Pulumi program)
+        run: pnpm typecheck
+
+      - name: Unit tests (+ offline Pulumi checks)
+        run: pnpm test
+
+      - name: Bundle the Lambdas
+        run: pnpm build
+
+      - name: Local demo (acts as an end-to-end smoke test; exits non-zero on failure)
+        run: pnpm demo

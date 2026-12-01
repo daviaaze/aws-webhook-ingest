@@ -1,0 +1,25 @@
+name: aws-webhook-ingest
+description: Idempotent webhook ingestion on AWS serverless (API Gateway HTTP API -> Lambda -> SQS -> Lambda -> DynamoDB idempotency)
+runtime:
+  name: nodejs
+  options:
+    typescript: true
+config:
+  downstreamUrl:
+    type: string
+    description: HTTPS endpoint the processor delivers each event to.
+  webhookSecret:
+    type: string
+    secret: true
+    description: Shared HMAC secret. Several secrets may be given, one per line, to rotate without downtime.
+  alarmEmail:
+    type: string
+    description: Optional. Email subscribed to the alarm topic.
+  maxReceiveCount:
+    type: integer
+    default: 5
+    description: Receives before a message is moved to the DLQ.
+  processorMaxConcurrency:
+    type: integer
+    default: 5
+    description: Cap on concurrent processor invocations (protects the downstream). Minimum 2.
